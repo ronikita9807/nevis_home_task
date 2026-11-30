@@ -1,6 +1,6 @@
 """Errors of the clients module."""
 
-from app.shared.exceptions import ConflictError, NotFoundError
+from app.shared.exceptions import ConflictError, InvalidInputError, NotFoundError
 
 
 class ClientNotFoundError(NotFoundError):
@@ -16,3 +16,10 @@ class DuplicateClientEmailError(ConflictError):
 
     def __init__(self) -> None:
         super().__init__("You already have a client with this email")
+
+
+class InvalidCursorError(InvalidInputError):
+    code = "invalid_cursor"
+
+    def __init__(self) -> None:
+        super().__init__("Invalid cursor: pass `next_cursor` from the previous page unchanged")

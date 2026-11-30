@@ -40,6 +40,8 @@ class ClientRow(Base):
             )
             for column in ("email", "first_name", "last_name", "description")
         ),
+        # Keyset pagination of an advisor's list: `created_at DESC, id DESC` (scanned backwards).
+        Index("ix_clients_advisor_id_created_at_id", "advisor_id", "created_at", "id"),
         Index(
             "ix_clients_description_embedding_hnsw",
             "description_embedding",

@@ -5,6 +5,8 @@ from types import TracebackType
 from typing import Protocol, Self
 
 from app.clients.domain import Client
+from app.clients.dto import ClientsPageDTO
+from app.clients.pagination import ClientsCursor
 
 
 class ClientsRepository(Protocol):
@@ -17,6 +19,14 @@ class ClientsRepository(Protocol):
 
     async def get(self, advisor_id: uuid.UUID, client_id: uuid.UUID) -> Client:
         """Return the advisor's client. Raises `ClientNotFoundError` otherwise."""
+        ...
+
+
+class ClientsQueryService(Protocol):
+    async def list_clients(
+        self, advisor_id: uuid.UUID, limit: int, after: ClientsCursor | None
+    ) -> ClientsPageDTO:
+        """The advisor's clients, newest first: up to `limit` after the cursor position."""
         ...
 
 
