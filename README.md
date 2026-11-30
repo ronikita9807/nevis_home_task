@@ -24,7 +24,7 @@ Python 3.13 · FastAPI · PostgreSQL 17 with `pgvector` and `pg_trgm` · local e
 | The spec's endpoints, REST conventions, proper HTTP codes | [API](#api) — request/response bodies as specified, extensions are additive |
 | API documentation | Swagger UI at `/docs`, [`docs/openapi.json`](docs/openapi.json) |
 | docker-compose | [Quickstart](#quickstart) |
-| Tests for core logic and edge cases | [Development](#development) — 135 tests, CI on every PR |
+| Tests for core logic and edge cases | [Development](#development) — 145 tests, CI on every PR |
 | README with setup and example queries/responses | this file |
 | Decisions and trade-offs | [Decisions & trade-offs](#decisions--trade-offs), [Assumptions & open questions](#assumptions--open-questions) |
 | Deployment with API credentials (a plus) | [Live demo](#live-demo) |
@@ -107,6 +107,7 @@ See [Document summary](#api) for what this sends to Anthropic.
 | `POST` | `/clients` | Create a client | 201 + `Location` | 401, 409, 422 |
 | `POST` | `/clients/{id}/documents` | Add a document (indexed immediately) | 201 + `Location` | 401, 404, 422 |
 | `GET` | `/search?q=` | Search clients and documents | 200 | 401, 422 |
+| `GET` | `/clients` | List the advisor's clients, newest first *(extension)* | 200 | 401, 422 |
 | `GET` | `/clients/{id}` | Get a client *(extension)* | 200 | 401, 404 |
 | `GET` | `/documents/{id}` | Get a document *(extension)* | 200 | 401, 404 |
 | `GET` | `/documents/{id}/summary` | 2–3 sentence summary *(optional feature)* | 200 | 401, 404 |
@@ -125,6 +126,11 @@ sync by a test).
 
 **`GET /search` parameters**: `q` (1–256 characters), optional `type=client|document`,
 `limit` per kind (1–100, default 20).
+
+**`GET /clients` parameters**: `limit` (1–100, default 20), `cursor`. The response is
+`{"items": [Client, …], "next_cursor": "…" | null}`: pass `next_cursor` as `cursor` for the
+next page. The cursor encodes only the last client's creation time and id (no personal data
+in URLs or logs); keyset pagination stays fast on deep pages, unlike `OFFSET`.
 
 **Document summary** (`GET /documents/{id}/summary`) returns
 `{"document_id": "…", "summary": "…", "method": "llm" | "extractive"}`, cached after the first call.
@@ -389,7 +395,7 @@ make openapi     # regenerate docs/openapi.json
 make up / seed / logs / down
 ```
 
-**Tests** (135) target behaviour that can break: the assignment's cases, isolation between
+**Tests** (145) target behaviour that can break: the assignment's cases, isolation between
 advisors, error contract, races (concurrent duplicate emails), LIKE escaping, chunking limits,
 ranking rules, and search quality with the real model. They run against a real Postgres with
 `pgvector`, migrated with Alembic.

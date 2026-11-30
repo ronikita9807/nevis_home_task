@@ -141,3 +141,66 @@ async def test_service_key_when_configured_is_enforced(
     await app.state.container.database().dispose()
 
     assert response.status_code == expected
+
+
+async def _create_clients(client: AsyncClient, advisor_id: uuid.UUID, count: int) -> list[str]:
+    """Create clients one by one; return their ids, oldest first."""
+    ids: list[str] = []
+    for i in range(count):
+        payload = {"first_name": "Client", "last_name": f"N{i}", "email": f"c{i}@example.com"}
+        response = await client.post("/clients", json=payload, headers=as_advisor(advisor_id))
+        ids.append(response.json()["id"])
+    return ids
+
+
+async def test_list_clients_pages_through_all_newest_first(client: AsyncClient) -> None:
+    created = await _create_clients(client, ADVISOR_A, 5)
+
+    seen: list[str] = []
+    params: dict[str, str | int] = {"limit": 2}
+    pages = 0
+    while True:
+        response = await client.get("/clients", params=params, headers=as_advisor(ADVISOR_A))
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        seen += [item["id"] for item in body["items"]]
+        pages += 1
+        if body["next_cursor"] is None:
+            break
+        params = {"limit": 2, "cursor": body["next_cursor"]}
+
+    assert seen == list(reversed(created))
+    assert pages == 3
+
+
+async def test_list_clients_exact_page_size_has_no_next_cursor(client: AsyncClient) -> None:
+    await _create_clients(client, ADVISOR_A, 2)
+
+    response = await client.get("/clients", params={"limit": 2}, headers=as_advisor(ADVISOR_A))
+
+    assert len(response.json()["items"]) == 2
+    assert response.json()["next_cursor"] is None
+
+
+async def test_list_clients_shows_only_own_clients(client: AsyncClient) -> None:
+    own = await _create_clients(client, ADVISOR_A, 1)
+    await client.post("/clients", json=JOHN, headers=as_advisor(ADVISOR_B))
+
+    response = await client.get("/clients", headers=as_advisor(ADVISOR_A))
+
+    assert [item["id"] for item in response.json()["items"]] == own
+
+
+async def test_list_clients_without_clients_returns_empty_page(client: AsyncClient) -> None:
+    response = await client.get("/clients", headers=as_advisor(ADVISOR_A))
+
+    assert response.json() == {"items": [], "next_cursor": None}
+
+
+async def test_list_clients_malformed_cursor_returns_422(client: AsyncClient) -> None:
+    response = await client.get(
+        "/clients", params={"cursor": "garbage"}, headers=as_advisor(ADVISOR_A)
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["code"] == "invalid_cursor"

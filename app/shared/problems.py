@@ -19,6 +19,7 @@ from app.shared.exceptions import (
     AppError,
     ConflictError,
     ExternalServiceError,
+    InvalidInputError,
     NotFoundError,
     ServiceUnavailableError,
     UnauthorizedError,
@@ -32,6 +33,7 @@ PROBLEM_MEDIA_TYPE = "application/problem+json"
 _STATUS_BY_ERROR: dict[type[AppError], int] = {
     NotFoundError: status.HTTP_404_NOT_FOUND,
     ConflictError: status.HTTP_409_CONFLICT,
+    InvalidInputError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     UnauthorizedError: status.HTTP_401_UNAUTHORIZED,
     ServiceUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
     ExternalServiceError: status.HTTP_502_BAD_GATEWAY,

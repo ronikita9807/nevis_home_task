@@ -26,6 +26,12 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class InvalidInputError(AppError):
+    """Input that passed schema validation but is still unusable (e.g. a forged cursor)."""
+
+    code = "invalid_input"
+
+
 class UnauthorizedError(AppError):
     code = "unauthorized"
 

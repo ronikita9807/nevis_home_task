@@ -27,3 +27,11 @@ class ClientDTO(BaseDTO):
             description=client.description,
             social_links=list(client.social_links),
         )
+
+
+class ClientsPageDTO(BaseDTO):
+    """One page of the advisor's clients, newest first."""
+
+    items: list[ClientDTO]
+    # Pass as `cursor` to get the next page; null on the last page.
+    next_cursor: str | None

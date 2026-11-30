@@ -1,12 +1,15 @@
 """HTTP endpoints of the clients module."""
 
 import uuid
+from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.clients.commands import CreateClientCommand
-from app.clients.dto import ClientDTO
+from app.clients.dto import ClientDTO, ClientsPageDTO
+from app.clients.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, decode_cursor
+from app.clients.ports import ClientsQueryService
 from app.clients.service import ClientsService
 from app.containers import ApplicationContainer
 from app.shared.problems import problem_responses
@@ -45,6 +48,29 @@ async def create_client(
     client = await service.create_client(advisor_id, command)
     response.headers["Location"] = str(request.url_for("get_client", client_id=client.id))
     return client
+
+
+@router.get("", summary="List clients")
+@inject
+async def list_clients(
+    advisor_id: AdvisorId,
+    limit: Annotated[
+        int, Query(ge=1, le=MAX_PAGE_SIZE, description="Maximum clients per page")
+    ] = DEFAULT_PAGE_SIZE,
+    cursor: Annotated[
+        str | None,
+        Query(max_length=256, description="`next_cursor` of the previous page"),
+    ] = None,
+    query: ClientsQueryService = Depends(Provide[ApplicationContainer.clients_query]),  # noqa: B008
+) -> ClientsPageDTO:
+    """List the calling advisor's clients, newest first (extension of the spec).
+
+    Paginated by cursor: pass `next_cursor` of a page as `cursor` to get the next one;
+    `next_cursor` is null on the last page. A malformed cursor returns 422.
+    Clients created while paging appear only when listing again from the first page.
+    """
+    after = decode_cursor(cursor) if cursor is not None else None
+    return await query.list_clients(advisor_id, limit, after)
 
 
 @router.get(

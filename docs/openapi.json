@@ -69,15 +69,23 @@
         "summary": "Create a client",
         "description": "Create a client owned by the calling advisor (`X-Advisor-Id`).\n\nThe email is normalised to lower case and must be unique among the advisor's clients\n(409 otherwise). Other advisors may have a client with the same email: each advisor\nkeeps their own record of a person.",
         "operationId": "create_client_clients_post",
+        "security": [
+          {
+            "ServiceKey": []
+          },
+          {
+            "AdvisorId": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateClientCommand"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -123,7 +131,15 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "List clients",
+        "description": "List the calling advisor's clients, newest first (extension of the spec).\n\nPaginated by cursor: pass `next_cursor` of a page as `cursor` to get the next one;\n`next_cursor` is null on the last page. A malformed cursor returns 422.\nClients created while paging appear only when listing again from the first page.",
+        "operationId": "list_clients_clients_get",
         "security": [
           {
             "ServiceKey": []
@@ -131,7 +147,76 @@
           {
             "AdvisorId": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum clients per page",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Maximum clients per page"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientsPageDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/clients/{client_id}": {
@@ -680,6 +765,35 @@
         ],
         "title": "ClientRefDTO",
         "description": "Whose document it is, so the advisor does not need a second request."
+      },
+      "ClientsPageDTO": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClientDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ClientsPageDTO",
+        "description": "One page of the advisor's clients, newest first."
       },
       "CreateClientCommand": {
         "properties": {

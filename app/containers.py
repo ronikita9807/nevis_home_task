@@ -2,6 +2,7 @@
 
 from dependency_injector import containers, providers
 
+from app.clients.infra.queries import PostgreSQLClientsQueryService
 from app.clients.infra.repository import PostgreSQLClientsUnitOfWork
 from app.clients.service import ClientsService
 from app.documents.infra.claude_summarizer import build_claude_summarizer
@@ -38,6 +39,7 @@ class ApplicationContainer(containers.DeclarativeContainer):
     clients_service = providers.Factory(
         ClientsService, uow_factory=clients_uow.provider, embedder=embedder
     )
+    clients_query = providers.Factory(PostgreSQLClientsQueryService, database=database)
 
     documents_uow = providers.Factory(PostgreSQLDocumentsUnitOfWork, database=database)
     documents_service = providers.Factory(
