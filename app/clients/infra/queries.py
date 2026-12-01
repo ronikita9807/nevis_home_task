@@ -4,6 +4,7 @@ import uuid
 
 from sqlalchemy import select, tuple_
 
+from app.clients.domain import ClientStatus
 from app.clients.dto import ClientDTO, ClientsPageDTO
 from app.clients.infra.orm import ClientRow
 from app.clients.pagination import ClientsCursor, encode_cursor
@@ -26,6 +27,7 @@ class PostgreSQLClientsQueryService:
                 ClientRow.email,
                 ClientRow.description,
                 ClientRow.social_links,
+                ClientRow.status,
                 ClientRow.created_at,
             )
             .where(ClientRow.visible_to(advisor_id))
@@ -49,6 +51,7 @@ class PostgreSQLClientsQueryService:
                 email=row.email,
                 description=row.description,
                 social_links=list(row.social_links),
+                status=ClientStatus(row.status),
             )
             for row in page
         ]

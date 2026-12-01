@@ -1,6 +1,6 @@
 """Explicit domain <-> storage mapping: a schema change breaks here, at type-check time."""
 
-from app.clients.domain import Client
+from app.clients.domain import Client, ClientStatus
 from app.clients.infra.orm import ClientRow
 
 
@@ -13,6 +13,7 @@ def client_to_row(client: Client, description_embedding: list[float] | None) -> 
         email=client.email,
         description=client.description,
         social_links=list(client.social_links),
+        status=client.status,
         created_at=client.created_at,
         description_embedding=description_embedding,
     )
@@ -27,5 +28,6 @@ def client_to_domain(row: ClientRow) -> Client:
         email=row.email,
         description=row.description,
         social_links=list(row.social_links),
+        status=ClientStatus(row.status),
         created_at=row.created_at,
     )

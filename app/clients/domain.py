@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, EmailStr, Field, StringConstraints
@@ -28,6 +29,14 @@ SocialLink = Annotated[
 SocialLinks = Annotated[list[SocialLink], Field(max_length=MAX_SOCIAL_LINKS)]
 
 
+class ClientStatus(StrEnum):
+    """Where the client is in the advisor's relationship. Any status may follow any other."""
+
+    PROSPECT = "prospect"
+    ACTIVE = "active"
+    NOT_ACTIVE = "not_active"
+
+
 class Client(BaseDomainModel):
     """A client record. Owned by exactly one advisor; never visible to other advisors."""
 
@@ -38,6 +47,7 @@ class Client(BaseDomainModel):
     email: NormalizedEmail
     description: Description | None
     social_links: SocialLinks
+    status: ClientStatus
     created_at: datetime
 
     @classmethod
@@ -50,6 +60,7 @@ class Client(BaseDomainModel):
         email: str,
         description: str | None,
         social_links: list[str],
+        status: ClientStatus,
     ) -> Self:
         return cls(
             id=uuid.uuid4(),
@@ -59,5 +70,6 @@ class Client(BaseDomainModel):
             email=email,
             description=description or None,
             social_links=social_links,
+            status=status,
             created_at=datetime.now(UTC),
         )

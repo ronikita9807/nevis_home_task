@@ -4,7 +4,7 @@ import uuid
 from types import TracebackType
 from typing import Protocol, Self
 
-from app.clients.domain import Client
+from app.clients.domain import Client, ClientStatus
 from app.clients.dto import ClientsPageDTO
 from app.clients.pagination import ClientsCursor
 
@@ -19,6 +19,15 @@ class ClientsRepository(Protocol):
 
     async def get(self, advisor_id: uuid.UUID, client_id: uuid.UUID) -> Client:
         """Return the advisor's client. Raises `ClientNotFoundError` otherwise."""
+        ...
+
+    async def update_status(
+        self, advisor_id: uuid.UUID, client_id: uuid.UUID, status: ClientStatus
+    ) -> Client:
+        """Set the status of the advisor's client and return the updated client.
+
+        Raises `ClientNotFoundError` if the advisor has no such client.
+        """
         ...
 
 

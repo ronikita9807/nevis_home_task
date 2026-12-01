@@ -5,11 +5,11 @@ from contextlib import AsyncExitStack
 from types import TracebackType
 from typing import Self
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.clients.domain import Client
+from app.clients.domain import Client, ClientStatus
 from app.clients.exceptions import ClientNotFoundError, DuplicateClientEmailError
 from app.clients.infra.mappers import client_to_domain, client_to_row
 from app.clients.infra.orm import ClientRow
@@ -35,6 +35,20 @@ class PostgreSQLClientsRepository:
     async def get(self, advisor_id: uuid.UUID, client_id: uuid.UUID) -> Client:
         row = await self._session.scalar(
             select(ClientRow).where(ClientRow.id == client_id, ClientRow.visible_to(advisor_id))
+        )
+        if row is None:
+            raise ClientNotFoundError
+        return client_to_domain(row)
+
+    async def update_status(
+        self, advisor_id: uuid.UUID, client_id: uuid.UUID, status: ClientStatus
+    ) -> Client:
+        # One conditional UPDATE: no read-modify-write race, ownership checked in the same row.
+        row = await self._session.scalar(
+            update(ClientRow)
+            .where(ClientRow.id == client_id, ClientRow.visible_to(advisor_id))
+            .values(status=status)
+            .returning(ClientRow)
         )
         if row is None:
             raise ClientNotFoundError

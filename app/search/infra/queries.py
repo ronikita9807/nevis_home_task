@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, String, and_, cast, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import REGCONFIG
 
+from app.clients.domain import ClientStatus
 from app.clients.infra.orm import ClientRow
 from app.documents.infra.orm import FTS_CONFIG, DocumentChunkRow, DocumentRow
 from app.search.domain import (
@@ -94,6 +95,7 @@ class PostgreSQLClientSearchQuery:
                     email=client.email,
                     description=client.description,
                     social_links=list(client.social_links),
+                    status=ClientStatus(client.status),
                     similarity={
                         field: float(score)
                         for field, score in zip(similarities, scores, strict=True)
@@ -126,6 +128,7 @@ class PostgreSQLClientSearchQuery:
                     email=client.email,
                     description=client.description,
                     social_links=list(client.social_links),
+                    status=ClientStatus(client.status),
                     similarity={},
                 ),
                 similarity=1 - float(client_distance),

@@ -6,8 +6,8 @@ from typing import Annotated
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
-from app.clients.commands import CreateClientCommand
-from app.clients.dto import ClientDTO, ClientsPageDTO
+from app.clients.commands import CreateClientCommand, UpdateClientStatusCommand
+from app.clients.dto import ClientDTO, ClientsPageDTO, ClientStatusDTO
 from app.clients.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, decode_cursor
 from app.clients.ports import ClientsQueryService
 from app.clients.service import ClientsService
@@ -44,6 +44,8 @@ async def create_client(
     The email is normalised to lower case and must be unique among the advisor's clients
     (409 otherwise). Other advisors may have a client with the same email: each advisor
     keeps their own record of a person.
+
+    `status` is optional (extension of the spec) and defaults to `prospect`.
     """
     client = await service.create_client(advisor_id, command)
     response.headers["Location"] = str(request.url_for("get_client", client_id=client.id))
@@ -89,3 +91,23 @@ async def get_client(
     404 both when the client does not exist and when it belongs to another advisor.
     """
     return await service.get_client(advisor_id, client_id)
+
+
+@router.patch(
+    "/{client_id}/status",
+    summary="Change a client's status",
+    responses=problem_responses(status.HTTP_404_NOT_FOUND),
+)
+@inject
+async def update_client_status(
+    client_id: uuid.UUID,
+    command: UpdateClientStatusCommand,
+    advisor_id: AdvisorId,
+    service: ClientsService = Depends(Provide[ApplicationContainer.clients_service]),  # noqa: B008
+) -> ClientStatusDTO:
+    """Set the status of one of the calling advisor's clients (extension of the spec).
+
+    Any status may follow any other; setting the current status again is a no-op (idempotent).
+    404 both when the client does not exist and when it belongs to another advisor.
+    """
+    return await service.update_client_status(advisor_id, client_id, command)

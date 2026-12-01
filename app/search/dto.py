@@ -40,6 +40,7 @@ class ClientHit(BaseDTO):
                 email=c.email,
                 description=c.description,
                 social_links=list(c.social_links),
+                status=c.status,
             ),
         )
 

@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 
+from app.clients.domain import ClientStatus
 from app.search.domain import (
     ClientCandidate,
     ClientField,
@@ -35,6 +36,7 @@ def _candidate(
         email=email,
         description=description,
         social_links=[],
+        status=ClientStatus.ACTIVE,
         similarity=dict.fromkeys(ClientField, similarity),
     )
 

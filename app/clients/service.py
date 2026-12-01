@@ -3,9 +3,9 @@
 import uuid
 from collections.abc import Callable
 
-from app.clients.commands import CreateClientCommand
+from app.clients.commands import CreateClientCommand, UpdateClientStatusCommand
 from app.clients.domain import Client
-from app.clients.dto import ClientDTO
+from app.clients.dto import ClientDTO, ClientStatusDTO
 from app.clients.ports import ClientsUnitOfWork
 from app.shared.embeddings import Embedder
 
@@ -23,6 +23,7 @@ class ClientsService:
             email=command.email,
             description=command.description,
             social_links=list(command.social_links),
+            status=command.status,
         )
         # Embedded before the transaction, as for documents: no connection held during inference.
         embedding = (
@@ -39,6 +40,14 @@ class ClientsService:
         async with self._uow_factory() as uow:
             client = await uow.clients.get(advisor_id, client_id)
         return ClientDTO.from_domain(client)
+
+    async def update_client_status(
+        self, advisor_id: uuid.UUID, client_id: uuid.UUID, command: UpdateClientStatusCommand
+    ) -> ClientStatusDTO:
+        async with self._uow_factory() as uow:
+            client = await uow.clients.update_status(advisor_id, client_id, command.status)
+            await uow.commit()
+        return ClientStatusDTO(status=client.status)
 
     async def ensure_client_exists(self, advisor_id: uuid.UUID, client_id: uuid.UUID) -> None:
         """Raise `ClientNotFoundError` unless the advisor owns the client."""

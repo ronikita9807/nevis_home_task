@@ -44,6 +44,16 @@ async def test_create_client_with_only_required_fields_defaults_optional_ones(
     assert response.status_code == status.HTTP_201_CREATED
     assert response.json()["description"] is None
     assert response.json()["social_links"] == []
+    assert response.json()["status"] == "prospect"
+
+
+async def test_create_client_with_explicit_status_keeps_it(client: AsyncClient) -> None:
+    response = await client.post(
+        "/clients", json={**JOHN, "status": "active"}, headers=as_advisor(ADVISOR_A)
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json()["status"] == "active"
 
 
 async def test_create_client_duplicate_email_for_same_advisor_returns_409(
@@ -99,8 +109,16 @@ async def test_get_unknown_client_returns_404(client: AsyncClient) -> None:
         ({k: v for k, v in JOHN.items() if k != "last_name"}, "last_name"),
         ({**JOHN, "social_links": ["x"] * 11}, "social_links"),
         ({**JOHN, "advisor_id": str(ADVISOR_B)}, "advisor_id"),
+        ({**JOHN, "status": "archived"}, "status"),
     ],
-    ids=["invalid-email", "blank-name", "missing-last-name", "too-many-links", "advisor-in-body"],
+    ids=[
+        "invalid-email",
+        "blank-name",
+        "missing-last-name",
+        "too-many-links",
+        "advisor-in-body",
+        "unknown-status",
+    ],
 )
 async def test_create_client_invalid_payload_returns_422_problem(
     client: AsyncClient, payload: dict[str, Any], field: str
@@ -204,3 +222,62 @@ async def test_list_clients_malformed_cursor_returns_422(client: AsyncClient) ->
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert response.json()["code"] == "invalid_cursor"
+
+
+async def test_update_client_status_changes_it_and_is_idempotent(client: AsyncClient) -> None:
+    created = await client.post("/clients", json=JOHN, headers=as_advisor(ADVISOR_A))
+    client_id = created.json()["id"]
+
+    first = await client.patch(
+        f"/clients/{client_id}/status", json={"status": "not_active"}, headers=as_advisor(ADVISOR_A)
+    )
+    again = await client.patch(
+        f"/clients/{client_id}/status", json={"status": "not_active"}, headers=as_advisor(ADVISOR_A)
+    )
+
+    assert first.status_code == status.HTTP_200_OK
+    assert first.json() == {"status": "not_active"}
+    assert again.status_code == status.HTTP_200_OK
+    fetched = await client.get(f"/clients/{client_id}", headers=as_advisor(ADVISOR_A))
+    assert fetched.json()["status"] == "not_active"
+
+
+async def test_update_status_of_other_advisors_client_returns_404_and_keeps_it(
+    client: AsyncClient,
+) -> None:
+    created = await client.post("/clients", json=JOHN, headers=as_advisor(ADVISOR_A))
+    client_id = created.json()["id"]
+
+    response = await client.patch(
+        f"/clients/{client_id}/status", json={"status": "active"}, headers=as_advisor(ADVISOR_B)
+    )
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["code"] == "client_not_found"
+    fetched = await client.get(f"/clients/{client_id}", headers=as_advisor(ADVISOR_A))
+    assert fetched.json()["status"] == "prospect"
+
+
+async def test_update_status_of_unknown_client_returns_404(client: AsyncClient) -> None:
+    response = await client.patch(
+        f"/clients/{uuid.uuid4()}/status", json={"status": "active"}, headers=as_advisor(ADVISOR_A)
+    )
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{"status": "archived"}, {}, {"status": "active", "email": "x@example.com"}],
+    ids=["unknown-status", "missing-status", "extra-field"],
+)
+async def test_update_status_invalid_payload_returns_422(
+    client: AsyncClient, payload: dict[str, Any]
+) -> None:
+    created = await client.post("/clients", json=JOHN, headers=as_advisor(ADVISOR_A))
+
+    response = await client.patch(
+        f"/clients/{created.json()['id']}/status", json=payload, headers=as_advisor(ADVISOR_A)
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

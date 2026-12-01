@@ -2,11 +2,8 @@
 
 import os
 from collections.abc import AsyncIterator, Iterator
-from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from dependency_injector import providers
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -19,9 +16,9 @@ from app.main import create_app
 from app.shared.db import Base
 from app.shared.settings import Settings
 from tests.documents.fakes import FakeEmbedder
+from tests.helpers import migrate
 
 POSTGRES_IMAGE = "pgvector/pgvector:0.8.2-pg17"
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(scope="session")
@@ -40,17 +37,7 @@ def database_url() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def migrated_database_url(database_url: str) -> str:
-    alembic_config = Config(PROJECT_ROOT / "alembic.ini")
-    alembic_config.attributes["configure_logger"] = False
-    previous = os.environ.get("DATABASE_URL")
-    os.environ["DATABASE_URL"] = database_url
-    try:
-        command.upgrade(alembic_config, "head")
-    finally:
-        if previous is None:
-            del os.environ["DATABASE_URL"]
-        else:
-            os.environ["DATABASE_URL"] = previous
+    migrate(database_url, "head")
     return database_url
 
 

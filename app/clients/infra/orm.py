@@ -17,6 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clients.domain import ClientStatus
 from app.shared.db import Base
 from app.shared.embeddings import EMBEDDING_DIMENSION
 
@@ -30,6 +31,7 @@ class ClientRow(Base):
         # Target of the composite FK from documents: a document's owner is its client's owner.
         UniqueConstraint("id", "advisor_id"),
         CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint(f"status IN ({', '.join(f"'{s}'" for s in ClientStatus)})", name="status"),
         # Trigram indexes for search: substring (ILIKE) and typo-tolerant (<%) matching.
         *(
             Index(
@@ -57,6 +59,9 @@ class ClientRow(Base):
     email: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
     social_links: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # Text + CHECK rather than a native enum: adding a value needs no `ALTER TYPE`.
+    # No server default: the default for new clients is set once, in `CreateClientCommand`.
+    status: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Embedding of the description for search by meaning; NULL when there is no description.
     description_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION))

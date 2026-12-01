@@ -67,7 +67,7 @@
           "clients"
         ],
         "summary": "Create a client",
-        "description": "Create a client owned by the calling advisor (`X-Advisor-Id`).\n\nThe email is normalised to lower case and must be unique among the advisor's clients\n(409 otherwise). Other advisors may have a client with the same email: each advisor\nkeeps their own record of a person.",
+        "description": "Create a client owned by the calling advisor (`X-Advisor-Id`).\n\nThe email is normalised to lower case and must be unique among the advisor's clients\n(409 otherwise). Other advisors may have a client with the same email: each advisor\nkeeps their own record of a person.\n\n`status` is optional (extension of the spec) and defaults to `prospect`.",
         "operationId": "create_client_clients_post",
         "security": [
           {
@@ -254,6 +254,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clients/{client_id}/status": {
+      "patch": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Change a client's status",
+        "description": "Set the status of one of the calling advisor's clients (extension of the spec).\n\nAny status may follow any other; setting the current status again is a no-op (idempotent).\n404 both when the client does not exist and when it belongs to another advisor.",
+        "operationId": "update_client_status_clients__client_id__status_patch",
+        "security": [
+          {
+            "ServiceKey": []
+          },
+          {
+            "AdvisorId": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClientStatusCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientStatusDTO"
                 }
               }
             }
@@ -685,6 +770,9 @@
             },
             "type": "array",
             "title": "Social Links"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClientStatus"
           }
         },
         "type": "object",
@@ -694,10 +782,11 @@
           "last_name",
           "email",
           "description",
-          "social_links"
+          "social_links",
+          "status"
         ],
         "title": "ClientDTO",
-        "description": "`Client` schema from the spec. The owning advisor is not exposed."
+        "description": "`Client` schema from the spec (plus `status`). The owning advisor is not exposed."
       },
       "ClientHit": {
         "properties": {
@@ -765,6 +854,29 @@
         ],
         "title": "ClientRefDTO",
         "description": "Whose document it is, so the advisor does not need a second request."
+      },
+      "ClientStatus": {
+        "type": "string",
+        "enum": [
+          "prospect",
+          "active",
+          "not_active"
+        ],
+        "title": "ClientStatus",
+        "description": "Where the client is in the advisor's relationship. Any status may follow any other."
+      },
+      "ClientStatusDTO": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ClientStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ClientStatusDTO",
+        "description": "The status sub-resource of a client."
       },
       "ClientsPageDTO": {
         "properties": {
@@ -835,6 +947,10 @@
             "type": "array",
             "maxItems": 10,
             "title": "Social Links"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClientStatus",
+            "default": "prospect"
           }
         },
         "additionalProperties": false,
@@ -854,7 +970,8 @@
             "last_name": "Doe",
             "social_links": [
               "https://www.linkedin.com/in/john-doe-example"
-            ]
+            ],
+            "status": "prospect"
           }
         ]
       },
@@ -1149,6 +1266,25 @@
           "extractive"
         ],
         "title": "SummaryMethod"
+      },
+      "UpdateClientStatusCommand": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ClientStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "UpdateClientStatusCommand",
+        "description": "Body of `PATCH /clients/{client_id}/status`.",
+        "examples": [
+          {
+            "status": "active"
+          }
+        ]
       }
     },
     "securitySchemes": {

@@ -8,6 +8,8 @@ from typing import Annotated
 
 from pydantic import StringConstraints
 
+from app.clients.domain import ClientStatus
+
 MAX_QUERY_LENGTH = 256
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
@@ -64,6 +66,7 @@ class ClientCandidate:
     email: str
     description: str | None
     social_links: list[str]
+    status: ClientStatus
     similarity: dict[ClientField, float]
 
 

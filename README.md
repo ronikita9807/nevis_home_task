@@ -109,6 +109,7 @@ See [Document summary](#api) for what this sends to Anthropic.
 | `GET` | `/search?q=` | Search clients and documents | 200 | 401, 422 |
 | `GET` | `/clients` | List the advisor's clients, newest first *(extension)* | 200 | 401, 422 |
 | `GET` | `/clients/{id}` | Get a client *(extension)* | 200 | 401, 404 |
+| `PATCH` | `/clients/{id}/status` | Change a client's status *(extension)* | 200 | 401, 404, 422 |
 | `GET` | `/documents/{id}` | Get a document *(extension)* | 200 | 401, 404 |
 | `GET` | `/documents/{id}/summary` | 2–3 sentence summary *(optional feature)* | 200 | 401, 404 |
 | `GET` | `/health`, `/ready` | Liveness / readiness (database) | 200 | 503 |
@@ -131,6 +132,12 @@ sync by a test).
 `{"items": [Client, …], "next_cursor": "…" | null}`: pass `next_cursor` as `cursor` for the
 next page. The cursor encodes only the last client's creation time and id (no personal data
 in URLs or logs); keyset pagination stays fast on deep pages, unlike `OFFSET`.
+
+**Client status** *(extension)*: every client has `status` — `prospect`, `active` or
+`not_active`. `POST /clients` accepts an optional `status` (default `prospect`), so the spec's
+request body still works. `PATCH /clients/{id}/status` with `{"status": "active"}` returns
+`{"status": "active"}`; any status may follow any other, and repeating the current one is a
+no-op. Clients created before statuses existed were migrated to `active`.
 
 **Document summary** (`GET /documents/{id}/summary`) returns
 `{"document_id": "…", "summary": "…", "method": "llm" | "extractive"}`, cached after the first call.
@@ -339,7 +346,9 @@ migrations/    Alembic (pgvector, pg_trgm, tables, indexes)
 | Response is the spec's array, client block then document block | the contract is kept; blocks avoid ranking clients against documents | see open questions |
 | Email unique per advisor; another advisor's data → 404 | a global constraint would leak, via 409, that someone else has this client | — |
 | Paths exactly as in the spec, no `/v1` prefix | the contract is given; a reviewer calls the spec's paths | a breaking change later needs a new prefix or a version header |
-| Only the spec's write endpoints, no update/delete | not asked for; without them summaries and embeddings never go stale | no way to correct or erase client data (needed for GDPR) |
+| Status as `TEXT` + `CHECK`, no native enum; no server default | a new value needs no `ALTER TYPE`; the default for new clients (`prospect`) lives in one place, the API command | the allowed values are repeated in the migration |
+| Status change is one conditional `UPDATE`, no transition rules | nothing in the task restricts transitions; no read-modify-write race | rules (e.g. no way back to `prospect`) would move it to a domain method under a row lock |
+| Only the spec's write endpoints (plus the status change), no update/delete | not asked for; without them summaries and embeddings never go stale | no way to correct or erase client data (needed for GDPR) |
 | A summary is stored once, whichever method produced it | an LLM call per view would be slow and costly | if Claude fails once (timeout, rate limit), that document keeps the extractive summary |
 | Client search by meaning of the description | finds `lawyer` → *Partner at a law firm* | a loosely related description can match (a client described as "verification" matches `address proof`); clients are listed before documents |
 
@@ -373,6 +382,7 @@ an explicit assumption, cheap to change:
 - Hosted embedding model and/or a cross-encoder reranker on the top results; thesaurus owned by
   compliance, or expanded offline with an LLM and reviewed.
 - Pagination for search; rate limiting; metrics and tracing.
+- History of client status changes (who, when) and a `status` filter for `GET /clients`.
 - Update/delete endpoints with erasure of a client's documents, chunks and summaries;
   `Idempotency-Key` on `POST` so that a retried request does not create a second document.
 - A re-index command for a model change, with search restricted to chunks of the current
